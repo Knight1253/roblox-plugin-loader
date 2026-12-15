@@ -1,5 +1,6 @@
 local InsertService = game:GetService("InsertService")
 local Selection = game:GetService("Selection")
+local PerformanceAdvisor = require(script.Packages.PerformanceAdvisor)
 
 local toolbar = plugin:CreateToolbar("Package Loader")
 local toggleButton = toolbar:CreateButton(
@@ -15,9 +16,9 @@ local widgetInfo = DockWidgetPluginGuiInfo.new(
     false,
     false,
     360,
-    200,
+    360,
     280,
-    160
+    340
 )
 local widget = plugin:CreateDockWidgetPluginGui("RobloxPluginLoader", widgetInfo)
 widget.Title = "Package Loader"
@@ -67,28 +68,53 @@ installButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 installButton.TextSize = 16
 installButton.Parent = frame
 
+local analyzeButton = Instance.new("TextButton")
+analyzeButton.Name = "AnalyzePerformance"
+analyzeButton.LayoutOrder = 3
+analyzeButton.Size = UDim2.new(1, 0, 0, 34)
+analyzeButton.BackgroundColor3 = Color3.fromRGB(61, 140, 96)
+analyzeButton.BorderSizePixel = 0
+analyzeButton.Font = Enum.Font.SourceSansBold
+analyzeButton.Text = "Analyze Workspace / Selection"
+analyzeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+analyzeButton.TextSize = 16
+analyzeButton.Parent = frame
+
+local results = Instance.new("ScrollingFrame")
+results.Name = "Results"
+results.LayoutOrder = 4
+results.Size = UDim2.new(1, 0, 0, 170)
+results.AutomaticCanvasSize = Enum.AutomaticSize.Y
+results.BackgroundTransparency = 1
+results.BorderSizePixel = 0
+results.CanvasSize = UDim2.new(0, 0, 0, 0)
+results.ScrollBarThickness = 6
+results.Parent = frame
+
 local status = Instance.new("TextLabel")
 status.Name = "Status"
-status.LayoutOrder = 3
-status.Size = UDim2.new(1, 0, 0, 48)
+status.Size = UDim2.new(1, -8, 0, 0)
+status.AutomaticSize = Enum.AutomaticSize.Y
 status.BackgroundTransparency = 1
 status.Font = Enum.Font.SourceSans
-status.Text = "Only load assets you trust; inspect scripts before publishing."
+status.Text = "Only install trusted assets. Performance analysis is local and makes no changes."
 status.TextColor3 = Color3.fromRGB(220, 220, 220)
 status.TextSize = 14
 status.TextWrapped = true
 status.TextXAlignment = Enum.TextXAlignment.Left
-status.Parent = frame
+status.TextYAlignment = Enum.TextYAlignment.Top
+status.Parent = results
 
-local installing = false
+local busy = false
 
 local function setStatus(message, isError)
     status.Text = message
     status.TextColor3 = if isError then Color3.fromRGB(255, 125, 125) else Color3.fromRGB(220, 220, 220)
+    results.CanvasPosition = Vector2.zero
 end
 
 installButton.Activated:Connect(function()
-    if installing then
+    if busy then
         return
     end
 
@@ -98,14 +124,14 @@ installButton.Activated:Connect(function()
         return
     end
 
-    installing = true
+    busy = true
     installButton.Text = "Loading..."
     setStatus("Loading asset " .. tostring(assetId) .. "...", false)
 
     local success, model = pcall(InsertService.LoadAsset, InsertService, assetId)
     if not success then
         setStatus("Asset load failed: " .. tostring(model), true)
-        installing = false
+        busy = false
         installButton.Text = "Install"
         return
     end
@@ -113,7 +139,7 @@ installButton.Activated:Connect(function()
     if not model:IsA("Model") then
         model:Destroy()
         setStatus("The asset did not load as a model.", true)
-        installing = false
+        busy = false
         installButton.Text = "Install"
         return
     end
@@ -124,8 +150,53 @@ installButton.Activated:Connect(function()
     Selection:Set({ model })
 
     setStatus("Installed " .. model.Name .. ". Review its contents before use.", false)
-    installing = false
+    busy = false
     installButton.Text = "Install"
+end)
+
+analyzeButton.Activated:Connect(function()
+    if busy then
+        return
+    end
+
+    busy = true
+    analyzeButton.Text = "Analyzing..."
+
+    local selected = Selection:Get()
+    local root = selected[1] or workspace
+    setStatus("Scanning " .. root:GetFullName() .. "...", false)
+
+    local success, result = pcall(PerformanceAdvisor.Analyze, root)
+    if not success then
+        setStatus("Performance scan failed: " .. tostring(result), true)
+    else
+        local metrics = result.metrics
+        local lines = {
+            string.format(
+                "Scanned %d instances: %d parts, %d unanchored, %d scripts.",
+                metrics.instanceCount,
+                metrics.partCount,
+                metrics.unanchoredPartCount,
+                metrics.scriptCount
+            ),
+            string.format(
+                "%d particle emitters (rate %.0f), %d lights (%d casting shadows).",
+                metrics.particleEmitterCount,
+                metrics.particleRate,
+                metrics.lightCount,
+                metrics.shadowCastingLightCount
+            ),
+        }
+
+        for _, recommendation in ipairs(result.recommendations) do
+            table.insert(lines, "- " .. recommendation)
+        end
+        table.insert(lines, "Local heuristic scan only; no changes made.")
+        setStatus(table.concat(lines, "\n"), false)
+    end
+
+    busy = false
+    analyzeButton.Text = "Analyze Workspace / Selection"
 end)
 
 toggleButton.Click:Connect(function()

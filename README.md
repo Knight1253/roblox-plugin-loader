@@ -31,6 +31,15 @@ Only install asset IDs you trust. Loaded models can contain scripts and other
 content; review them in Studio before publishing or running the place. Loading
 an asset may also require the appropriate Studio permissions or asset access.
 
+## Performance Advisor package
+
+The **Performance Advisor** is bundled as a default package in the plugin. Click
+**Analyze Workspace / Selection** to scan the current selection, or the full
+`Workspace` when nothing is selected. It periodically yields during large scans
+and reports local heuristics for parts, collisions, scripts, particles, and
+lights. It does not modify the place or send data to an external AI service;
+use Studio's MicroProfiler and Script Profiler to verify runtime bottlenecks.
+
 ## Toolchain
 
 - **Rojo** builds the Studio plugin file.

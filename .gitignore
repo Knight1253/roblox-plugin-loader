@@ -1,6 +1,6 @@
 .aftman/
 .vscode/
-Packages/
+/Packages/
 build/
 *.rbxm
 *.rbxmx
