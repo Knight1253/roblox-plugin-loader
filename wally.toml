@@ -1,0 +1,7 @@
+[package]
+name = "knight1253/roblox-plugin-loader"
+description = "Rojo-based Roblox Studio plugin for installing trusted model assets"
+version = "0.1.0"
+license = "MIT"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"

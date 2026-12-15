@@ -1,0 +1,7 @@
+{
+  "name": "RobloxPluginLoader",
+  "tree": {
+    "$className": "DataModel",
+    "$path": "src"
+  }
+}
